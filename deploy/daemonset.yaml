@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: k8s-usb-labeler
+  namespace: kubevirt
+  labels:
+    app: k8s-usb-labeler
+spec:
+  selector:
+    matchLabels:
+      app: k8s-usb-labeler
+  template:
+    metadata:
+      labels:
+        app: k8s-usb-labeler
+    spec:
+      serviceAccountName: usb-labeler-sa
+      # Run on all nodes
+      tolerations:
+      - operator: "Exists"
+      containers:
+      - name: usb-labeler
+        image: registry.paas/eki-plus/k8s-usb-labeler:v0.1.0 # IMPORTANT: Replace with your image repository
+        imagePullPolicy: Always
+        env:
+          # Use the Downward API to pass the node name to the application
+          - name: NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+        securityContext:
+          # The container needs to be privileged to access the host's udev events.
+          privileged: true
+        volumeMounts:
+          # Mount the host's /run/udev directory into the container.
+          - name: run-udev
+            mountPath: /run/udev
+            readOnly: true
+          # Mount the host's /sys directory into the container.
+          - name: sysfs
+            mountPath: /sys
+            readOnly: true
+      volumes:
+        - name: run-udev
+          hostPath:
+            path: /run/udev
+        - name: sysfs
+          hostPath:
+            path: /sys
